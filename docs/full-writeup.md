@@ -149,10 +149,11 @@ Installed as `steamvr-fbt-fix`, see the README.
 steamvr-fbt-fix            # patch settings (stops SteamVR first)
 steamvr-fbt-fix --launch   # patch, launch SteamVR, watch the log for activation
 steamvr-fbt-fix --check    # report state, change nothing
+steamvr-fbt-fix --revert   # restore the newest backup
 ```
 
-It backs up `steamvr.vrsettings` before editing, refuses to edit while SteamVR is
-running (since SteamVR would overwrite it), checks for the dongles, warns if WiVRn
+It backs up `steamvr.vrsettings` before editing, stops SteamVR first and waits for
+all of its processes to exit (since SteamVR would overwrite it), checks for the dongles, warns if WiVRn
 or monado is holding them, and in `--check` mode detects the started but never
 finished signature directly.
 

@@ -19,11 +19,27 @@
 #   steamvr-fbt-fix            patch settings (stops SteamVR first)
 #   steamvr-fbt-fix --launch   patch, then start SteamVR and verify from the log
 #   steamvr-fbt-fix --check    report current state, change nothing
+#   steamvr-fbt-fix --revert   restore the newest backup (stops SteamVR first)
 #
+# Set STEAM_DIR to override the Steam root. Native, Flatpak and Snap are found.
 set -uo pipefail
 
-STEAM_DIR="${STEAM_DIR:-$HOME/.local/share/Steam}"
-[ -d "$STEAM_DIR" ] || STEAM_DIR="$(readlink -f "$HOME/.steam/steam" 2>/dev/null)"
+if [ -n "${STEAM_DIR:-}" ]; then
+  [ -f "$STEAM_DIR/config/steamvr.vrsettings" ] || {
+    echo "STEAM_DIR=$STEAM_DIR has no config/steamvr.vrsettings" >&2; exit 1; }
+else
+  for d in "$HOME/.local/share/Steam" \
+           "$(readlink -f "$HOME/.steam/steam" 2>/dev/null)" \
+           "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" \
+           "$HOME/snap/steam/common/.local/share/Steam"; do
+    [ -n "$d" ] && [ -f "$d/config/steamvr.vrsettings" ] && { STEAM_DIR="$d"; break; }
+  done
+  STEAM_DIR="${STEAM_DIR:-$HOME/.local/share/Steam}"
+fi
+case "$STEAM_DIR" in
+  */.var/app/com.valvesoftware.Steam/*) STEAM_CMD=(flatpak run com.valvesoftware.Steam) ;;
+  *) STEAM_CMD=(steam) ;;
+esac
 SETTINGS="$STEAM_DIR/config/steamvr.vrsettings"
 LOG="$STEAM_DIR/logs/vrserver.txt"
 STEAMVR_APPID=250820
@@ -32,7 +48,8 @@ MODE=patch
 case "${1:-}" in
   --check)  MODE=check ;;
   --launch) MODE=launch ;;
-  --help|-h) sed -n '2,25p' "$0"; exit 0 ;;
+  --revert) MODE=revert ;;
+  --help|-h) sed -n '2,/^set /{/^set /!p}' "$0"; exit 0 ;;
   "") ;;
   *) echo "unknown option: $1 (try --help)" >&2; exit 2 ;;
 esac
@@ -100,27 +117,62 @@ fi
 
 # ------------------------------------------------------- 4. stop SteamVR
 # SteamVR rewrites steamvr.vrsettings on exit, so it MUST be down before we edit.
-say "Stopping SteamVR (it rewrites settings on exit)"
-if pgrep -f "SteamVR/bin/linux64/vr" | grep -qv "^$$\$"; then
-  pkill -TERM -f "SteamVR/bin/linux64/vrmonitor" 2>/dev/null
-  pkill -TERM -f "SteamVR/bin/linux64/vrserver"  2>/dev/null
-  pkill -TERM -f "SteamVR/bin/linux64/vrstartup" 2>/dev/null
-  for _ in $(seq 20); do
-    pgrep -f "SteamVR/bin/linux64/vrserver" >/dev/null 2>&1 || break
+VR_PAT="SteamVR/bin/linux64/vr"
+vr_gone() {  # poll up to $1 half-seconds for every SteamVR process to exit
+  for _ in $(seq "$1"); do
+    pgrep -f "$VR_PAT" >/dev/null 2>&1 || return 0
     sleep 0.5
   done
-  pkill -KILL -f "SteamVR/bin/linux64/vrserver" 2>/dev/null
-  ok "SteamVR stopped"
-else
-  ok "SteamVR was not running"
+  ! pgrep -f "$VR_PAT" >/dev/null 2>&1
+}
+stop_steamvr() {
+  say "Stopping SteamVR (it rewrites settings on exit)"
+  if ! pgrep -f "$VR_PAT" >/dev/null 2>&1; then
+    ok "SteamVR was not running"; return 0
+  fi
+  pkill -TERM -f "SteamVR/bin/linux64/vrmonitor" 2>/dev/null
+  pkill -TERM -f "SteamVR/bin/linux64/vrstartup" 2>/dev/null
+  pkill -TERM -f "SteamVR/bin/linux64/vrserver"  2>/dev/null
+  if ! vr_gone 20; then
+    pkill -TERM -f "$VR_PAT" 2>/dev/null
+    if ! vr_gone 10; then
+      warn "SteamVR did not exit, sending SIGKILL"
+      pkill -KILL -f "$VR_PAT" 2>/dev/null
+      vr_gone 10 || { bad "SteamVR processes still running, not touching settings:"
+                      pgrep -af "$VR_PAT" | sed 's/^/    /'; exit 1; }
+    fi
+  fi
+  ok "SteamVR stopped (all its processes have exited)"
+}
+
+if [ "$MODE" = revert ]; then
+  LATEST=""
+  for f in "$SETTINGS".bak.*; do [ -f "$f" ] && LATEST="$f"; done  # glob sorts, newest last
+  [ -n "$LATEST" ] || { bad "no backup found next to $SETTINGS"; exit 1; }
+  stop_steamvr
+  say "Restoring $LATEST"
+  cp -p "$SETTINGS" "$SETTINGS.pre-revert" \
+    || { bad "could not save current settings, not reverting"; exit 1; }
+  cp -p "$LATEST" "$SETTINGS" || { bad "restore failed"; exit 1; }
+  ok "restored (previous file kept as $SETTINGS.pre-revert)"
+  exit 0
 fi
 
-# ------------------------------------------------------------ 5. patch JSON
-say "Patching $SETTINGS"
-BACKUP="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
-cp "$SETTINGS" "$BACKUP" && ok "backup saved to $BACKUP"
+if [ "$(current_val steamvr activateMultipleDrivers)" = True ] \
+   && [ "$(current_val driver_lighthouse enable)" = True ]; then
+  say "Settings already patched, nothing to change"
+else
+  stop_steamvr
 
-python3 - "$SETTINGS" <<'PY'
+# ------------------------------------------------------------ 5. patch JSON
+  say "Patching $SETTINGS"
+  BACKUP="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
+  [ -e "$BACKUP" ] && BACKUP="$BACKUP.$$"
+  cp -p "$SETTINGS" "$BACKUP" && cmp -s "$SETTINGS" "$BACKUP" \
+    || { bad "backup to $BACKUP failed, not touching settings"; exit 1; }
+  ok "backup saved to $BACKUP"
+
+  python3 - "$SETTINGS" <<'PY'
 import json, sys, collections
 p = sys.argv[1]
 with open(p) as f:
@@ -142,21 +194,29 @@ with open(p, 'w') as f:
 print(f"  activateMultipleDrivers: {before[0]} -> True")
 print(f"  driver_lighthouse.enable: {before[1]} -> True")
 PY
-[ $? -eq 0 ] && ok "settings patched" || { bad "patch failed, restoring"; cp "$BACKUP" "$SETTINGS"; exit 1; }
+  [ $? -eq 0 ] && ok "settings patched" || { bad "patch failed, restoring"; cp "$BACKUP" "$SETTINGS"; exit 1; }
+fi
 
 # ------------------------------------------------------------- 6. launch
 if [ "$MODE" = launch ]; then
   say "Launching SteamVR"
-  setsid steam "steam://rungameid/$STEAMVR_APPID" >/dev/null 2>&1 < /dev/null &
+  command -v "${STEAM_CMD[0]}" >/dev/null 2>&1 \
+    || { bad "${STEAM_CMD[0]} not found, start SteamVR yourself"; exit 1; }
+  setsid "${STEAM_CMD[@]}" "steam://rungameid/$STEAMVR_APPID" >/dev/null 2>&1 < /dev/null &
   disown 2>/dev/null
 
-  until pgrep -f "SteamVR/bin/linux64/vrserver" >/dev/null 2>&1; do sleep 1; done
+  for _ in $(seq 60); do
+    pgrep -f "SteamVR/bin/linux64/vrserver" >/dev/null 2>&1 && break
+    sleep 1
+  done
+  pgrep -f "SteamVR/bin/linux64/vrserver" >/dev/null 2>&1 \
+    || { bad "vrserver did not start within 60s. Is Steam running? Start SteamVR from Steam."; exit 1; }
   ok "vrserver up"
   echo
   say "Connect your headset now. Trackers activate only once an HMD is present."
   echo "  Watching for tracker activation (Ctrl-C to stop)..."
   echo
-  timeout 300 tail -f -n 0 "$LOG" \
+  timeout 300 tail -F -n 0 "$LOG" 2>/dev/null \
     | grep -E --line-buffered "finished adding tracked device|CALIBRATED base|BOOTSTRAPPED base" \
     | sed 's/^.*\] - /  /'
 else

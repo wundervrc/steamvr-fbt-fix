@@ -50,12 +50,16 @@ install -Dm755 steamvr-fbt-fix ~/.local/bin/steamvr-fbt-fix
 steamvr-fbt-fix --check    # report state, change nothing
 steamvr-fbt-fix            # patch settings
 steamvr-fbt-fix --launch   # patch, launch SteamVR, watch the log for activation
+steamvr-fbt-fix --revert   # restore the newest backup
 ```
 
 It backs up `steamvr.vrsettings` before editing, stops SteamVR first (otherwise
 SteamVR overwrites the edit on exit), checks the dongles are present, warns if WiVRn
 or monado is holding them, and in `--check` mode detects the failure signature
 directly.
+
+It finds native, Flatpak and Snap Steam installs. Set `STEAM_DIR` to point it at
+another Steam root.
 
 Requires `bash`, `python3`, and `lsusb`.
 
