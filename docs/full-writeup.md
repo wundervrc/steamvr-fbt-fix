@@ -26,7 +26,7 @@ happens is the final activation handshake.
 starts and never finishes:
 
 ```
-[Info] - Driver 'lighthouse' started activation of tracked device with serial number 'LHR-4177671B'
+[Info] - Driver 'lighthouse' started activation of tracked device with serial number 'LHR-XXXXXXXX'
                       ... and no matching "finished adding tracked device" line
 ```
 
@@ -41,9 +41,9 @@ The secondary tell is the tracker's radio link resetting once per second, foreve
 because the device never attaches:
 
 ```
-lighthouse: LHR-4177671B: Transition to protocol version 0
-lighthouse: LHR-4177671B: Protocol versioning supported, requesting 1
-lighthouse: LHR-4177671B: Transition to protocol version 1
+lighthouse: LHR-XXXXXXXX: Transition to protocol version 0
+lighthouse: LHR-XXXXXXXX: Protocol versioning supported, requesting 1
+lighthouse: LHR-XXXXXXXX: Transition to protocol version 1
    (repeats every ~1s indefinitely)
 ```
 
@@ -84,12 +84,12 @@ anything.
 A healthy result looks like this:
 
 ```
-Driver 'lighthouse' finished adding tracked device with serial number 'LHR-4177671B'
-Driver 'lighthouse' finished adding tracked device with serial number 'LHB-3069030F'
-Driver 'lighthouse' finished adding tracked device with serial number 'LHB-A1EB994F'
-lighthouse: LHR-4177671B C: ----- BOOTSTRAPPED base 3069030F (immediate) distance 2.95m -----
-lighthouse: LHR-4177671B C: ----- CALIBRATED base 3069030F at pitch 40.94 deg roll 4.59 deg -----
-lighthouse: LHR-4177671B C: ----- RELATIONSHIP bases 3069030F <-> a1eb994f distance 4.30m, angle 169.61 deg -----
+Driver 'lighthouse' finished adding tracked device with serial number 'LHR-XXXXXXXX'
+Driver 'lighthouse' finished adding tracked device with serial number 'LHB-XXXXXXXX'
+Driver 'lighthouse' finished adding tracked device with serial number 'LHB-YYYYYYYY'
+lighthouse: LHR-XXXXXXXX C: ----- BOOTSTRAPPED base XXXXXXXX (immediate) distance 2.95m -----
+lighthouse: LHR-XXXXXXXX C: ----- CALIBRATED base XXXXXXXX at pitch 40.94 deg roll 4.59 deg -----
+lighthouse: LHR-XXXXXXXX C: ----- RELATIONSHIP bases XXXXXXXX <-> yyyyyyyy distance 4.30m, angle 169.61 deg -----
 ```
 
 Base stations (`LHB-*`) attach as tracked devices too, and `BOOTSTRAPPED`,
@@ -111,7 +111,7 @@ yet.
 
 Note `motoc` does *not* help here. It calibrates against monado and WiVRn, not a
 SteamVR session. (`~/.config/motoc/last.json` holds the WiVRn side calibration:
-`WiVRn HMD` to `LHR-E189B77A`.)
+`WiVRn HMD` to `LHR-YYYYYYYY`.)
 
 ## Playspace mover (optional)
 
@@ -139,7 +139,7 @@ this as one route that works, not as a recommendation over the native options.
   at init, so this *is* a real failure mode, but all four were present at startup.
 - **Tracker role assignment.** Not required. VRChat's own FBT calibration handles
   unassigned trackers. SteamVR logs `Not autobinding role for device path:
-  /devices/htc/vive_trackerLHR-4177671B`, which is harmless.
+  /devices/htc/vive_trackerLHR-XXXXXXXX`, which is harmless.
 
 ## Script
 
@@ -168,4 +168,4 @@ key.
 
 Diagnosed and written by AI (Claude) :3 working from live logs on the machine
 described above, then verified end to end on that hardware by its owner. The log
-excerpts are real output, not illustrative examples.
+excerpts are real output with serials redacted, not illustrative examples.

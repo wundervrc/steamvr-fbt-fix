@@ -71,17 +71,17 @@ grep -E "Driver 'lighthouse' (started activation|finished adding)" \
 **Broken**, starts but never finishes:
 
 ```
-Driver 'lighthouse' started activation of tracked device with serial number 'LHR-4177671B'
+Driver 'lighthouse' started activation of tracked device with serial number 'LHR-XXXXXXXX'
                           (no matching "finished adding" line)
 ```
 
 **Working:**
 
 ```
-Driver 'lighthouse' started activation of tracked device with serial number 'LHR-4177671B'
-Driver 'lighthouse' finished adding tracked device with serial number 'LHR-4177671B'
-lighthouse: LHR-4177671B C: ----- BOOTSTRAPPED base 3069030F (immediate) distance 2.95m -----
-lighthouse: LHR-4177671B C: ----- CALIBRATED base 3069030F at pitch 40.94 deg roll 4.59 deg -----
+Driver 'lighthouse' started activation of tracked device with serial number 'LHR-XXXXXXXX'
+Driver 'lighthouse' finished adding tracked device with serial number 'LHR-XXXXXXXX'
+lighthouse: LHR-XXXXXXXX C: ----- BOOTSTRAPPED base XXXXXXXX (immediate) distance 2.95m -----
+lighthouse: LHR-XXXXXXXX C: ----- CALIBRATED base XXXXXXXX at pitch 40.94 deg roll 4.59 deg -----
 ```
 
 `BOOTSTRAPPED` and `CALIBRATED` mean real optical lock, not just enumeration.
@@ -142,7 +142,7 @@ excerpts, plus the theories that turned out to be wrong and why.
 
 Diagnosed and written by AI (Claude) :3 working from live logs on the machine
 described above, then verified end to end on that hardware by its owner. The log
-excerpts are real output, not illustrative examples. Everything stated as confirmed
+excerpts are real output with serials redacted, not illustrative examples. Everything stated as confirmed
 was actually observed working, and anything untested is labelled as such.
 
 ## License
