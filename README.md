@@ -61,7 +61,7 @@ directly.
 It finds native, Flatpak and Snap Steam installs. Set `STEAM_DIR` to point it at
 another Steam root.
 
-Requires `bash`, `python3`, and `lsusb`.
+Requires `bash`, `python3` and `lsusb`.
 
 ## Verifying
 
