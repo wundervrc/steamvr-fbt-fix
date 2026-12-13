@@ -185,7 +185,7 @@ else
   ok "backup saved to $BACKUP"
 
   python3 - "$SETTINGS" <<'PY'
-import json, sys, collections
+import json, sys, collections, os, stat, tempfile
 p = sys.argv[1]
 with open(p) as f:
     d = json.load(f, object_pairs_hook=collections.OrderedDict)
@@ -200,8 +200,24 @@ out = collections.OrderedDict(sorted(d.items()))
 for k, v in out.items():
     if isinstance(v, dict):
         out[k] = collections.OrderedDict(sorted(v.items()))
-with open(p, 'w') as f:
-    json.dump(out, f, indent=3)
+tmp = tempfile.NamedTemporaryFile(mode='w', dir=os.path.dirname(os.path.abspath(p)),
+                                  prefix='.steamvr.vrsettings.', suffix='.tmp',
+                                  delete=False, encoding='utf-8')
+tmp_path = tmp.name
+try:
+    json.dump(out, tmp, indent=3)
+    tmp.flush()
+    os.fsync(tmp.fileno())
+    tmp.close()
+    os.chmod(tmp_path, stat.S_IMODE(os.stat(p).st_mode))
+    os.replace(tmp_path, p)
+except BaseException:
+    tmp.close()
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    raise
 
 print(f"  activateMultipleDrivers: {before[0]} -> True")
 print(f"  driver_lighthouse.enable: {before[1]} -> True")
